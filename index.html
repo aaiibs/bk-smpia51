@@ -116,6 +116,10 @@ textarea.inp{min-height:110px;resize:vertical;line-height:1.6}
 .b-pantau{background:#FBF1DC;color:var(--amber)}
 .b-selesai{background:#E6F4EC;color:var(--green)}
 .b-bidang{background:var(--cream);color:#6B5A1E;border:1px solid #EBE2C6}
+.b-rahasia{background:#FDF2F1;color:var(--red);border:1px solid #F0CFCC}
+tr.rhs .nm-cell::after{content:'Rahasia';margin-left:8px;font-size:10px;font-weight:800;
+  letter-spacing:.06em;color:var(--red);background:#FDF2F1;border:1px solid #F0CFCC;
+  padding:1px 7px;border-radius:999px;vertical-align:middle}
 
 .kosong{text-align:center;padding:56px 20px;color:var(--muted)}
 .kosong svg{opacity:.35;margin-bottom:10px}
@@ -151,7 +155,7 @@ textarea.inp{min-height:110px;resize:vertical;line-height:1.6}
 .perhatian ul{list-style:none;padding:0;margin:0}
 
 /* ============================== TABEL ============================== */
-.toolbar{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;margin-bottom:16px}
+.toolbar{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1.2fr;gap:10px;margin-bottom:16px}
 .tbl-wrap{overflow-x:auto;border-radius:var(--r)}
 table.data{width:100%;border-collapse:collapse;background:#fff;font-size:13.5px}
 table.data th{background:var(--navy);color:#fff;text-align:left;padding:12px 14px;font-size:11.5px;
@@ -404,6 +408,7 @@ table.rekap tr:nth-child(even) td{background:#FAFAF7}
         <option value="">Semua Status</option>
         <option>Baru</option><option>Pemantauan</option><option>Selesai</option>
       </select>
+      <select class="inp" id="fKonselor"><option value="">Semua Konselor</option></select>
     </div>
 
     <div class="card tbl-wrap">
@@ -413,7 +418,8 @@ table.rekap tr:nth-child(even) td{background:#FAFAF7}
           <th>Nama</th>
           <th style="width:64px">Kelas</th>
           <th class="hide-s">Identifikasi Masalah</th>
-          <th class="hide-s" style="width:120px">Bidang</th>
+          <th class="hide-s" style="width:118px">Bidang</th>
+          <th class="hide-s" style="width:150px">Konselor</th>
           <th style="width:112px">Status</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
@@ -478,6 +484,25 @@ table.rekap tr:nth-child(even) td{background:#FAFAF7}
         </div>
       </div>
 
+      <div class="grid2">
+        <div class="field">
+          <label class="f" for="fSesi">Sesi Pertemuan</label>
+          <input class="inp" id="fSesi" list="dlSesi" placeholder="mis. Sesi 1 · 10:00 WIB">
+          <datalist id="dlSesi">
+            <option>Sesi 1</option><option>Sesi 2</option><option>Sesi 3</option>
+            <option>Penggalian masalah</option><option>Konseling lanjutan</option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label class="f" for="fRhs">Tingkat Kerahasiaan</label>
+          <select class="inp" id="fRhs">
+            <option value="">Biasa — ringkasan terlihat guru/karyawan</option>
+            <option value="Ya">Rahasia — hanya Guru BK &amp; Pimpinan</option>
+          </select>
+          <div class="hint">Pilih Rahasia untuk kasus menyakiti diri, pelecehan, atau kesehatan mental.</div>
+        </div>
+      </div>
+
       <div class="field">
         <label class="f" for="fMsl">Identifikasi Masalah</label>
         <input class="inp" id="fMsl" placeholder="Ringkas dalam satu kalimat, mis. Kesulitan adaptasi lingkungan boarding">
@@ -508,7 +533,8 @@ table.rekap tr:nth-child(even) td{background:#FAFAF7}
         </div>
         <div class="field">
           <label class="f" for="fKons">Konselor</label>
-          <input class="inp" id="fKons" placeholder="Nama guru BK yang menangani">
+          <input class="inp" id="fKons" list="dlKons" placeholder="Nama guru BK / konselor yang menangani">
+          <datalist id="dlKons"></datalist>
         </div>
       </div>
 
@@ -645,7 +671,7 @@ const CONTOH = [
   {id:'D1',no:'1',nama:'Ahmad Fulan',kelas:'7A',tanggal:'2026-08-12',sumber:'Homeroom Teacher',
    bidang:'Personal and Social',masalah:'Kesulitan adaptasi lingkungan boarding',layanan:'Konseling Individu',
    hasil:'(DATA CONTOH) Murid menyampaikan kesulitan menyesuaikan diri pada pekan awal boarding.',
-   tindakLanjut:'Monitoring 3 minggu',followUp:'',status:'Pemantauan',konselor:'Guru BK'},
+   tindakLanjut:'Monitoring 3 minggu',followUp:'',status:'Pemantauan',konselor:'Guru BK',sesi:'Sesi 1',rahasia:''},
   {id:'D2',no:'2',nama:'Budi Fulan',kelas:'8B',tanggal:'2026-09-02',sumber:'Guru BK',
    bidang:'Belajar',masalah:'Kesulitan mengatur prioritas belajar menjelang ASTS',layanan:'Konseling Individu',
    hasil:'(DATA CONTOH) Murid sudah memakai mind map namun perlu strategi yang lebih terstruktur.',
@@ -681,6 +707,11 @@ function toast(msg, bad){
 function badgeStatus(s){
   const k = /selesai/i.test(s)?'b-selesai' : /pantau/i.test(s)?'b-pantau' : 'b-baru';
   return `<span class="badge ${k}">${esc(s||'Baru')}</span>`;
+}
+function ringkasKonselor(n){
+  n = String(n||'').trim(); if(!n) return '—';
+  const inti = n.split(',')[0].trim();
+  return inti.length > 22 ? inti.slice(0,21)+'…' : inti;
 }
 function statusDari(r){
   if(r.status) return r.status;
@@ -760,7 +791,7 @@ function mulai(){
   $('#gate').style.display='none';
   $('#whoLabel').textContent = SESI.nama + (DEMO ? ' · contoh' : '');
   $('#tabInput').style.display = SESI.role==='bk' ? '' : 'none';
-  isiPilihan(); render();
+  isiPilihan(); render(); kosongkanForm();
 }
 
 async function muatData(){
@@ -813,6 +844,10 @@ function isiPilihan(){
   $('#dlKelas').innerHTML = kls.map(k=>`<option>${esc(k)}</option>`).join('');
   $('#fBidang').innerHTML = '<option value="">Semua Bidang</option>' + daftarBidang().map(b=>`<option>${esc(b)}</option>`).join('');
   $('#lapMurid').innerHTML = daftarMurid().map(n=>`<option>${esc(n)}</option>`).join('');
+  const kons = Array.from(new Set(DATA.map(r=>r.konselor).filter(Boolean))).sort();
+  $('#fKonselor').innerHTML = '<option value="">Semua Konselor</option>' +
+    kons.map(k=>`<option>${esc(k)}</option>`).join('');
+  $('#dlKons').innerHTML = kons.map(k=>`<option>${esc(k)}</option>`).join('');
 
   const th = Array.from(new Set(DATA.map(r=>String(r.tanggal||'').slice(0,4)).filter(x=>/^\d{4}$/.test(x)))).sort().reverse();
   $('#dashTahun').innerHTML = '<option value="">Semua Tahun</option>' + th.map(t=>`<option>${t}</option>`).join('');
@@ -906,12 +941,14 @@ $('#dashTahun').addEventListener('change', renderDash);
 function terfilter(){
   const q = $('#fCari').value.toLowerCase().trim();
   const k = $('#fKelas').value, b = $('#fBidang').value, s = $('#fStatus').value;
+  const kn = $('#fKonselor').value;
   return DATA.filter(r=>{
     if(k && !String(r.kelas||'').split(/[,;/]/).map(x=>x.trim()).includes(k)) return false;
     if(b && r.bidang !== b) return false;
     if(s && statusDari(r) !== s) return false;
+    if(kn && r.konselor !== kn) return false;
     if(q){
-      const hay = [r.nama,r.kelas,r.masalah,r.layanan,r.sumber,r.tindakLanjut,r.hasil].join(' ').toLowerCase();
+      const hay = [r.nama,r.kelas,r.masalah,r.layanan,r.sumber,r.tindakLanjut,r.hasil,r.konselor,r.sesi].join(' ').toLowerCase();
       if(!hay.includes(q)) return false;
     }
     return true;
@@ -922,16 +959,17 @@ function renderTabel(){
   $('#dataHitung').textContent = `${d.length} dari ${DATA.length} catatan ditampilkan`;
   $('#dataKosong').style.display = d.length ? 'none' : 'block';
   $('#tbody').innerHTML = d.map(r=>`
-    <tr data-id="${esc(r.id)}">
+    <tr data-id="${esc(r.id)}" class="${r.rahasia==='Ya'?'rhs':''}">
       <td style="color:var(--muted);white-space:nowrap">${tglPendek(r.tanggal)}</td>
       <td class="nm-cell">${esc(r.nama)}</td>
       <td>${esc(r.kelas||'—')}</td>
       <td class="hide-s"><div class="msl">${esc(r.masalah||'—')}</div></td>
       <td class="hide-s"><span class="badge b-bidang">${esc(r.bidang||'—')}</span></td>
+      <td class="hide-s" style="color:var(--muted)">${esc(ringkasKonselor(r.konselor))}</td>
       <td>${badgeStatus(statusDari(r))}</td>
     </tr>`).join('');
 }
-['#fCari','#fKelas','#fBidang','#fStatus'].forEach(s=>{
+['#fCari','#fKelas','#fBidang','#fStatus','#fKonselor'].forEach(s=>{
   $(s).addEventListener('input', renderTabel);
   $(s).addEventListener('change', renderTabel);
 });
@@ -944,13 +982,15 @@ $('#tbody').addEventListener('click', e=>{
 function bukaDetail(id){
   const r = DATA.find(x=>x.id===id); if(!r) return;
   $('#mNama').textContent = r.nama;
-  $('#mSub').textContent = `${r.kelas||'—'} · ${tglTeks(r.tanggal)} · ${r.layanan||'—'}`;
+  $('#mSub').textContent = [r.kelas||'—', tglTeks(r.tanggal), r.layanan||'—', r.sesi||'']
+    .filter(Boolean).join(' · ');
 
   const blok = (k,v,narasi)=> v ? `<div class="det"><div class="k">${k}</div>
       <div class="v ${narasi?'narasi':''}">${esc(v)}</div></div>` : '';
 
   let body = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">
       ${badgeStatus(statusDari(r))}
+      ${r.rahasia==='Ya'?'<span class="badge b-rahasia">Rahasia</span>':''}
       <span class="badge b-bidang">${esc(r.bidang||'—')}</span>
       ${r.sumber?`<span class="badge b-bidang">Sumber: ${esc(r.sumber)}</span>`:''}
     </div>`;
@@ -965,6 +1005,11 @@ function bukaDetail(id){
   body += blok('Tindak Lanjut', r.tindakLanjut);
   if(!r.terbatas) body += blok('Hasil Follow Up', r.followUp);
   body += blok('Konselor', r.konselor);
+  if(r.rahasia==='Ya'){
+    body += `<div class="rahasia" style="background:#FDF6F5;border-color:#E3B9B5;color:#8A3F39">
+      Catatan ini ditandai <b>Rahasia</b>. Tidak dikirim ke peran Guru/Karyawan,
+      dan sebaiknya tidak dicetak untuk pihak di luar pendampingan murid.</div>`;
+  }
 
   $('#mBody').innerHTML = body;
 
@@ -1003,6 +1048,7 @@ function isiForm(r){
   $('#fSumber').value = r.sumber||''; $('#fBid').value = r.bidang||'Personal';
   $('#fLay').value = r.layanan||'Konseling Individu'; $('#fMsl').value = r.masalah||'';
   $('#fHsl').value = r.hasil||''; $('#fTdk').value = r.tindakLanjut||'';
+  $('#fSesi').value = r.sesi||''; $('#fRhs').value = r.rahasia==='Ya' ? 'Ya' : '';
   $('#fFu').value = r.followUp||''; $('#fSts').value = statusDari(r);
   $('#fKons').value = r.konselor||'';
   $('#inputJudul').textContent = 'Ubah Catatan Layanan';
@@ -1012,7 +1058,8 @@ function isiForm(r){
 function kosongkanForm(){
   $('#formBK').reset(); $('#fId').value='';
   $('#fTgl').value = new Date().toISOString().slice(0,10);
-  $('#fKons').value = SESI.nama==='Guru BK' ? 'Guru BK' : '';
+  $('#fKons').value = SESI.role==='bk' ? 'Putut Tri Wibowo, S.Pd.' : '';
+  $('#fRhs').value = ''; $('#fSesi').value = 'Sesi 1';
   $('#inputJudul').textContent = 'Input Catatan Layanan';
   $('#btnSimpan').textContent = 'Simpan Catatan';
   $('#btnReset').style.display = 'none';
@@ -1025,7 +1072,8 @@ $('#formBK').addEventListener('submit', async e=>{
   const rec = {
     id: $('#fId').value || '', nama: $('#fNama').value.trim(), kelas: $('#fKls').value.trim(),
     tanggal: $('#fTgl').value, sumber: $('#fSumber').value.trim(), bidang: $('#fBid').value,
-    masalah: $('#fMsl').value.trim(), layanan: $('#fLay').value, hasil: $('#fHsl').value.trim(),
+    masalah: $('#fMsl').value.trim(), layanan: $('#fLay').value, sesi: $('#fSesi').value.trim(),
+    rahasia: $('#fRhs').value, hasil: $('#fHsl').value.trim(),
     tindakLanjut: $('#fTdk').value.trim(), followUp: $('#fFu').value.trim(),
     status: $('#fSts').value, konselor: $('#fKons').value.trim()
   };
@@ -1063,11 +1111,11 @@ async function hapus(r){
 $('#btnCsv').addEventListener('click', ()=>{
   const d = terfilter();
   const kol = ['Tanggal','Nama','Kelas','Sumber Informasi','Bidang','Identifikasi Masalah',
-               'Layanan','Tindak Lanjut','Status'];
-  if(SESI.role!=='guru') kol.splice(8,0,'Hasil Layanan','Hasil Follow Up');
+               'Layanan','Sesi','Konselor','Tindak Lanjut','Status'];
+  if(SESI.role!=='guru') kol.splice(10,0,'Hasil Layanan','Hasil Follow Up');
   const q = v => '"' + String(v==null?'':v).replace(/"/g,'""') + '"';
   const baris = d.map(r=>{
-    const o = [r.tanggal,r.nama,r.kelas,r.sumber,r.bidang,r.masalah,r.layanan,r.tindakLanjut];
+    const o = [r.tanggal,r.nama,r.kelas,r.sumber,r.bidang,r.masalah,r.layanan,r.sesi,r.konselor,r.tindakLanjut];
     if(SESI.role!=='guru') o.push(r.hasil, r.followUp);
     o.push(statusDari(r));
     return o.map(q).join(',');
@@ -1151,6 +1199,7 @@ function buatPratinjau(){
            <tr><td>Kelas</td><td>:</td><td>${esc(kelas||'—')}</td></tr>
            <tr><td>Jumlah Sesi Layanan</td><td>:</td><td>${rec.length} kali</td></tr>
            <tr><td>Periode Laporan</td><td>:</td><td>${periodeTeks(rec)}</td></tr>
+           <tr><td>Konselor Pendamping</td><td>:</td><td>${esc(Array.from(new Set(rec.map(x=>x.konselor).filter(Boolean))).join('; ')||'—')}</td></tr>
          </table>`;
     if(!rec.length){
       html += `<p><i>Belum ada catatan layanan pada periode yang dipilih.</i></p>`;
@@ -1158,6 +1207,7 @@ function buatPratinjau(){
       rec.forEach((r,i)=>{
         html += `<div class="sesi">
           <h4>Sesi ${i+1} — ${tglTeks(r.tanggal)} · ${esc(r.layanan||'Layanan BK')}</h4>
+          <div class="row"><div class="k">Konselor</div><div class="v">${esc(r.konselor||'—')}</div></div>
           <div class="row"><div class="k">Bidang</div><div class="v">${esc(r.bidang||'—')}</div></div>
           <div class="row"><div class="k">Identifikasi Masalah</div><div class="v">${esc(r.masalah||'—')}</div></div>
           ${penuh && r.hasil ? `<div class="row"><div class="k">Hasil Layanan</div><div class="v">${esc(r.hasil)}</div></div>`:''}
