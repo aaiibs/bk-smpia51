@@ -599,6 +599,11 @@ table.rekap tr:nth-child(even) td{background:#FAFAF7}
           </select>
           <div class="hint" id="ttdInfo"></div>
         </div>
+        <div class="field" style="margin:0">
+          <label class="f" for="lapTtdNama">Penanda Tangan Konselor</label>
+          <select class="inp" id="lapTtdNama"></select>
+          <div class="hint">Terisi otomatis dari konselor yang menangani.</div>
+        </div>
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap">
         <button class="btn ghost" id="btnPratinjau">Perbarui Pratinjau</button>
@@ -649,12 +654,41 @@ const SEKOLAH = {
   induk: 'Al Azhar International Islamic Boarding School',
   alamat: 'Jl. Raya Solo–Tawangmangu, Gedangan, Karangpandan, Karanganyar, Jawa Tengah',
   kontak: 'alazhariibs.sch.id · 0811 2020 101',
-  kepala: 'Annissa’ Hayyu Fitriani, S.Si., M.Pd.',
+  kepala: 'Annisaa Hayyu Fitriani, S.Si., M.Pd.',
   kepalaNIY: 'NIY 10.04.0205',
-  guruBK: 'Putut Tri Wibowo, S.Pd.',
-  guruBKNIY: '',            // isi bila ada, mis. 'NIY 10.xx.xxxx'
+  guruBK: 'Putut Tri Wibowo, S.Pd.',   // dipakai bila konselor pada catatan kosong
+  guruBKNIY: '',
   kota: 'Karanganyar'
 };
+
+/* ===================== DAFTAR KONSELOR =============================
+   Kunci  : nama persis seperti tertulis di kolom Konselor spreadsheet.
+   nama   : nama lengkap untuk blok tanda tangan laporan.
+   jabatan: baris di atas nama pada blok tanda tangan.
+   niy    : dikosongkan; isi bila sudah ada.
+   Nama yang belum terdaftar di sini tetap tampil apa adanya.
+   ================================================================= */
+const KONSELOR = {
+  'Putut Tri Wibowo, S.Pd.': {
+    nama: 'Putut Tri Wibowo, S.Pd.', jabatan: 'Guru Bimbingan dan Konseling', niy: '' },
+  'Salsabila Firdausia, S.Psi': {
+    nama: 'Salsabila Firdausia Darojat, S.Psi', jabatan: 'Guru Bimbingan dan Konseling', niy: '' },
+  'Wahyu Mahardika Indrayanti, M.Psi., Psikolog': {
+    nama: 'Wahyu Mahardika Indrayanti, M.Psi., Psikolog', jabatan: 'Psikolog Pendamping', niy: '' },
+  'Shabrina Nurul Maulida Hasyim, B.A': {
+    nama: 'Shabrina Nurul Maulida Hasyim, B.A', jabatan: 'Guru Bimbingan dan Konseling', niy: '' }
+};
+
+function dataKonselor(nama){
+  const n = String(nama||'').trim();
+  if(KONSELOR[n]) return KONSELOR[n];
+  const cocok = Object.keys(KONSELOR).find(k =>
+    k.toLowerCase().startsWith(n.toLowerCase().split(',')[0]) && n);
+  if(cocok) return KONSELOR[cocok];
+  return { nama: n || SEKOLAH.guruBK,
+           jabatan: /psikolog/i.test(n) ? 'Psikolog Pendamping' : 'Guru Bimbingan dan Konseling',
+           niy: '' };
+}
 
 /* =========================== STATE ================================ */
 let SESI = { token:'', role:'', nama:'' };
@@ -1134,7 +1168,7 @@ $('#lapJenis').addEventListener('change', ()=>{
   $('#wrapKelas').hidden = j!=='kelas';
   buatPratinjau();
 });
-['#lapMurid','#lapKelas','#lapDari','#lapSampai','#lapNarasi','#lapTtd'].forEach(s=>
+['#lapMurid','#lapKelas','#lapDari','#lapSampai','#lapNarasi','#lapTtd','#lapTtdNama'].forEach(s=>
   $(s).addEventListener('change', buatPratinjau));
 $('#btnPratinjau').addEventListener('click', buatPratinjau);
 $('#btnCetak').addEventListener('click', ()=>{
@@ -1152,21 +1186,42 @@ function kopHTML(){
       <p>${esc(SEKOLAH.alamat)}<br>${esc(SEKOLAH.kontak)}</p>
     </div></div>`;
 }
-function ttdHTML(){
+function ttdHTML(namaKonselor){
   const hari = new Date().toISOString().slice(0,10);
   const pakai = TTD && TTD.ttd && $('#lapTtd').value==='digital';
   const cap = pakai
     ? `<img class="ttdimg" src="${TTD.ttd}" alt=""><img class="stpimg" src="${TTD.stempel}" alt="">` : '';
+  const k = dataKonselor(namaKonselor);
   return `<div class="ttd">
     <div><div>Mengetahui,<br>Kepala Sekolah</div><div class="sp">${cap}</div>
       <div class="nm">${esc(SEKOLAH.kepala)}</div>
       ${SEKOLAH.kepalaNIY?`<div class="niy">${esc(SEKOLAH.kepalaNIY)}</div>`:''}</div>
-    <div><div>${esc(SEKOLAH.kota)}, ${tglTeks(hari)}<br>Guru Bimbingan dan Konseling</div>
-      <div class="sp"></div><div class="nm">${esc(SEKOLAH.guruBK)}</div>
-      ${SEKOLAH.guruBKNIY?`<div class="niy">${esc(SEKOLAH.guruBKNIY)}</div>`:''}</div>
+    <div><div>${esc(SEKOLAH.kota)}, ${tglTeks(hari)}<br>${esc(k.jabatan)}</div>
+      <div class="sp"></div><div class="nm">${esc(k.nama)}</div>
+      ${k.niy?`<div class="niy">${esc(k.niy)}</div>`:''}</div>
   </div>
   <div class="rahasia-note">Dokumen ini memuat data layanan bimbingan dan konseling yang bersifat rahasia.
   Penggunaan dan penyebarluasan di luar kepentingan pendampingan murid tidak diperkenankan.</div>`;
+}
+
+/** Konselor yang menangani sekumpulan catatan, terbaru lebih dulu. */
+function konselorDari(rec){
+  const urut = rec.slice().sort((a,b)=>(b.tanggal||'').localeCompare(a.tanggal||''));
+  const daftar = [];
+  urut.forEach(r=>{ const n=(r.konselor||'').trim(); if(n && !daftar.includes(n)) daftar.push(n); });
+  return daftar;
+}
+
+/** Isi dropdown penanda tangan; kembalikan nama yang dipakai. */
+function siapkanTtdNama(rec){
+  const sel = $('#lapTtdNama');
+  const daftar = konselorDari(rec);
+  const opsi = daftar.length ? daftar : [SEKOLAH.guruBK];
+  const pilihanLama = sel.value;
+  sel.innerHTML = opsi.map(n=>`<option value="${esc(n)}">${esc(dataKonselor(n).nama)}</option>`).join('');
+  sel.value = opsi.includes(pilihanLama) ? pilihanLama : opsi[0];
+  sel.disabled = opsi.length < 2;
+  return sel.value;
 }
 
 function saringPeriode(arr){
@@ -1191,6 +1246,7 @@ function buatPratinjau(){
     const rec = saringPeriode(DATA.filter(r=>String(r.nama||'').split(/,\s*/).map(x=>x.trim()).includes(nm)))
       .sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||''));
     const kelas = rec.length ? rec[rec.length-1].kelas : '—';
+    const ttdNama = siapkanTtdNama(rec);
     html = kopHTML()
       + `<div class="judul">Laporan Layanan Bimbingan dan Konseling</div>
          <div class="judul-sub">Tahun Pelajaran berjalan · Laporan Individu Murid</div>
@@ -1220,7 +1276,7 @@ function buatPratinjau(){
         <div class="v" style="min-height:74px;color:#777"><i>(Isikan secara manual sebelum dicetak, atau lengkapi kolom
         Tindak Lanjut pada catatan di atas.)</i></div></div>`;
     }
-    html += ttdHTML();
+    html += ttdHTML(ttdNama);
   }
 
   else if(jenis==='kelas' || jenis==='periode'){
@@ -1232,6 +1288,7 @@ function buatPratinjau(){
       sub = 'Kelas ' + k;
     }
     rec.sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||''));
+    const ttdNama = siapkanTtdNama(rec);
     const murid = new Set(); rec.forEach(r=>String(r.nama||'').split(/,\s*/).forEach(n=>{n=n.trim(); if(n)murid.add(n);}));
     const selesai = rec.filter(r=>/selesai/i.test(statusDari(r))).length;
 
@@ -1257,7 +1314,7 @@ function buatPratinjau(){
         <td>${esc(r.tindakLanjut||'—')}</td><td>${esc(statusDari(r))}</td></tr>`;
     });
     if(!rec.length) html += `<tr><td colspan="9" style="text-align:center;color:#888">Tidak ada data pada periode ini.</td></tr>`;
-    html += `</tbody></table>` + ttdHTML();
+    html += `</tbody></table>` + ttdHTML(ttdNama);
   }
 
   $('#pratinjau').innerHTML = `<div class="sheet">${html}</div>`;
@@ -1287,7 +1344,7 @@ function cetakSatu(r){
        ${r.hasil?`<div class="sesi"><h4>Hasil Layanan</h4><div class="v">${esc(r.hasil)}</div></div>`:''}
        <div class="sesi"><h4>Tindak Lanjut</h4><div class="v">${esc(r.tindakLanjut||'—')}</div></div>
        ${r.followUp?`<div class="sesi"><h4>Hasil Pemantauan</h4><div class="v">${esc(r.followUp)}</div></div>`:''}`
-    + ttdHTML();
+    + ttdHTML(r.konselor);
   $('#cetak').innerHTML = `<div class="sheet">${html}</div>`;
   setTimeout(()=>window.print(), 120);
 }
