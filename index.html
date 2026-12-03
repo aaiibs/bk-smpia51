@@ -448,7 +448,7 @@ table.rekap tr:nth-child(even) td{background:#FAFAF7}
         </div>
         <div class="field">
           <label class="f" for="fKls">Kelas</label>
-          <input class="inp" id="fKls" list="dlKelas" placeholder="mis. 7A">
+          <select class="inp" id="fKls"></select>
           <datalist id="dlKelas"></datalist>
         </div>
         <div class="field">
@@ -668,6 +668,15 @@ const SEKOLAH = {
    niy    : dikosongkan; isi bila sudah ada.
    Nama yang belum terdaftar di sini tetap tampil apa adanya.
    ================================================================= */
+/* ================== DAFTAR KELAS (TA 2026/2027) ====================
+   Perbarui daftar ini tiap awal tahun ajaran. Kelas di sini selalu
+   tampil di form input walau belum punya catatan. Kelas lama yang
+   masih ada di data (mis. 7E tahun lalu) tetap muncul di filter.
+   ================================================================= */
+const KELAS = ['7A','7B','7C','7D',
+               '8A','8B','8C','8D','8E',
+               '9A','9B','9C','9D','9E'];
+
 const KONSELOR = {
   'Putut Tri Wibowo, S.Pd.': {
     nama: 'Putut Tri Wibowo, S.Pd.', jabatan: 'Guru Bimbingan dan Konseling', niy: '' },
@@ -872,10 +881,20 @@ function daftarMurid(){
   return Array.from(s).sort((a,b)=>a.localeCompare(b,'id'));
 }
 function isiPilihan(){
-  const kls = daftarKelas();
+  // Filter & laporan: kelas resmi digabung kelas lama yang masih ada di data.
+  const kls = Array.from(new Set(KELAS.concat(daftarKelas()))).sort();
   $('#fKelas').innerHTML = '<option value="">Semua Kelas</option>' + kls.map(k=>`<option>${esc(k)}</option>`).join('');
   $('#lapKelas').innerHTML = kls.map(k=>`<option>${esc(k)}</option>`).join('');
-  $('#dlKelas').innerHTML = kls.map(k=>`<option>${esc(k)}</option>`).join('');
+  // Form input: hanya kelas tahun ajaran berjalan.
+  $('#dlKelas').innerHTML = KELAS.map(k=>`<option>${esc(k)}</option>`).join('');
+  // Form input: kelas tahun berjalan di atas; kelas lama tetap ada,
+  // ditandai "(lama)", supaya catatan tahun lalu masih bisa diubah.
+  const pilihKls = $('#fKls').value;
+  const lama = kls.filter(k=>!KELAS.includes(k));
+  $('#fKls').innerHTML = '<option value="">— pilih kelas —</option>'
+    + KELAS.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('')
+    + lama.map(k=>`<option value="${esc(k)}">${esc(k)} (lama)</option>`).join('');
+  if(pilihKls) $('#fKls').value = pilihKls;
   $('#fBidang').innerHTML = '<option value="">Semua Bidang</option>' + daftarBidang().map(b=>`<option>${esc(b)}</option>`).join('');
   $('#lapMurid').innerHTML = daftarMurid().map(n=>`<option>${esc(n)}</option>`).join('');
   const kons = Array.from(new Set(DATA.map(r=>r.konselor).filter(Boolean))).sort();
